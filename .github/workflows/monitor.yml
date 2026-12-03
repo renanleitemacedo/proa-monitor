@@ -1,0 +1,44 @@
+name: Monitor processo PROA
+
+on:
+  schedule:
+    - cron: "0 14 * * *"   # 11:00 em Porto Alegre (UTC-3)
+    - cron: "0 20 * * *"   # 17:00 em Porto Alegre (UTC-3)
+  workflow_dispatch:        # permite rodar manualmente para testar
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor-proa
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install requests beautifulsoup4
+
+      - name: Consultar processo
+        run: python monitor.py
+        env:
+          PROCESSO: "22220000028662"
+          EMAIL_TO: "re.ltda@gmail.com"
+          WHATSAPP_PHONE: "5554996521151"
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+
+      - name: Salvar última versão
+        run: |
+          git config user.name "monitor-bot"
+          git config user.email "monitor-bot@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || (git commit -m "Atualiza estado do processo" && git push)
